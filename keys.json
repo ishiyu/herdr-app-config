@@ -3,7 +3,6 @@
     "cmd-shift-g": "layout.toggle:right-sidebar",
     "cmd-k i": "right-sidebar.tab-issue",
     "cmd-k p": "right-sidebar.tab-pr",
-    "cmd-k c": "right-sidebar.tab-ci",
     "cmd-k m": "right-sidebar.tab-local",
     "cmd-q": "app.quit",
     "cmd-h": "app.hide",

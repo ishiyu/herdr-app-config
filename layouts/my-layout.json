@@ -83,7 +83,7 @@
                 "mod": "right-sidebar"
               },
               "size": {
-                "px": 176
+                "px": 144
               },
               "window_drag": true
             },
@@ -196,13 +196,6 @@
           "type": "block",
           "content": {
             "mod": "right-sidebar-github"
-          }
-        },
-        {
-          "id": "right-sidebar-ci",
-          "type": "block",
-          "content": {
-            "mod": "right-sidebar-ci"
           }
         },
         {
