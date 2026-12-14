@@ -199,13 +199,6 @@
           }
         },
         {
-          "id": "right-sidebar-ci",
-          "type": "block",
-          "content": {
-            "mod": "right-sidebar-ci"
-          }
-        },
-        {
           "id": "right-sidebar-local",
           "type": "block",
           "content": {
