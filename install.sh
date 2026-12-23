@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# この repo の設定を ~/.config/herdr-app へ symlink し、herdr-app-mods の mod を実体としてコピーする。
+# この repo の設定を ~/.config/herdr-app へ symlink し、この repo の mods/ の mod を実体としてコピーする。
+# local-projects の一覧の mod は、local-projects が持つ置くスクリプト（herdr-mod/install.sh）を呼んで置く。
+# 中核の判定のファイルを同梱するので、どのファイルを写すかは local-projects の側で決める。
 #
 # mod だけコピーにするのは、Herdr のフォルダ監視が symlink の先を追わず、
 # symlink にした mod はリンク先を編集してもホットリロードされないため。
 # settings.json / keys.json は symlink でも読み込み・書き戻しとも効く。
 #
 #   ./install.sh          1 回だけ反映する
-#   ./install.sh --watch  反映したあと herdr-app-mods を監視し、保存のたびにコピーし直す（要 fswatch）
+#   ./install.sh --watch  反映したあと mods/ と local-projects を監視し、保存のたびにコピーし直す（要 fswatch）
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")" && pwd)"
 home="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
-mods_repo="${HERDR_APP_MODS:-$(dirname "$repo")/herdr-app-mods}"
+local_projects="${LOCAL_PROJECTS_REPO:-$(dirname "$repo")/local-projects}"
 backup="$HOME/.local/state/herdr-app-config/backup-$(date +%Y%m%d%H%M%S)"
 
 watch=false
@@ -22,7 +24,7 @@ case "${1:-}" in
 esac
 
 [ -d "$home" ] || { echo "error: $home がありません。Herdr.app を一度起動してください" >&2; exit 1; }
-[ -d "$mods_repo" ] || { echo "error: $mods_repo がありません（HERDR_APP_MODS で指定可）" >&2; exit 1; }
+[ -x "$local_projects/herdr-mod/install.sh" ] || { echo "error: $local_projects/herdr-mod/install.sh がありません（local-projects の場所は LOCAL_PROJECTS_REPO で指定可）" >&2; exit 1; }
 if $watch && ! command -v fswatch >/dev/null; then
   echo "error: --watch には fswatch が必要です（brew install fswatch）" >&2; exit 1
 fi
@@ -48,7 +50,7 @@ link() {
 
 sync_mods() {
   mkdir -p "$home/mods"
-  for d in "$mods_repo"/*/; do
+  for d in "$repo"/mods/*/; do
     [ -f "$d/main.js" ] || continue
     local name dst
     name="$(basename "$d")"
@@ -59,6 +61,7 @@ sync_mods() {
     rsync -a --delete --exclude '*.d.ts' --exclude 'jsconfig.json' "$d" "$dst/"
     echo "sync    $dst <- $d"
   done
+  HERDR_APP_HOME="$home" "$local_projects/herdr-mod/install.sh"
 }
 
 for f in settings.json keys.json; do
@@ -75,7 +78,8 @@ done
 sync_mods
 
 if $watch; then
-  echo "watching $mods_repo (Ctrl-C で終了)"
+  echo "watching $repo/mods $local_projects/herdr-mod/src $local_projects/core/src (Ctrl-C で終了)"
   # -o: 変更をまとめて件数だけ流す。--latency で保存直後の連続イベントを 1 回の同期にまとめる
-  fswatch -o --latency 0.3 --exclude '/\.git/' "$mods_repo" | while read -r _; do sync_mods; done
+  fswatch -o --latency 0.3 --exclude '/\.git/' "$repo/mods" "$local_projects/herdr-mod/src" "$local_projects/core/src" \
+    | while read -r _; do sync_mods; done
 fi
