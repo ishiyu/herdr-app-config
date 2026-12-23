@@ -1,0 +1,41 @@
+name: mod tests
+
+on:
+  push:
+    branches: [main, 'tmp/**']
+    # テストのある mod とこの workflow が変わったときだけ動かす（settings.json・テーマなどの変更では動かさない）
+    paths:
+      - 'mods/my-agents/**'
+      - 'mods/permission-notify/**'
+      - 'mods/right-sidebar-local/**'
+      - '.github/workflows/mod-tests.yml'
+  workflow_dispatch:
+
+# 同じブランチに続けて push したら、作業ブランチ（tmp/**）では古い run を止める。main の run は止めない
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/tmp/') }}
+
+permissions:
+  contents: read
+
+jobs:
+  # mod の node のテストは Herdr も Mac のコマンドも呼ばないので、割り当てを待つことのある macOS ではなく Linux で流す
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # package.json に packageManager が無いので版を書く。手元の pnpm と同じ版
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.25.0
+      # right-sidebar-local のテストは pele の写し（pele.js、git に入れていない）を読む。postinstall の vendor が node_modules から写す
+      - name: right-sidebar-local の依存を入れる
+        working-directory: mods/right-sidebar-local
+        run: pnpm install --frozen-lockfile
+      - name: テスト
+        run: node --test mods/my-agents/tests/*.test.mjs mods/permission-notify/tests/*.test.mjs mods/right-sidebar-local/tests/*.test.mjs
