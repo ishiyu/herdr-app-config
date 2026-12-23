@@ -49,6 +49,12 @@ export function coordinatorProjectOf(address, configs) {
   return null;
 }
 
+// 子の作業フォルダの組（key）が変わって project.json を読み直す間の、coordinatorOf の結果。前の結果（previous。初めてなら undefined）を
+// 読み終えるまで残す。捨てると、その間は project が無いものとして描かれ、畳んだ行に件数の代わりに隠れた子の数が出て要対応の色も外れ、
+// 描かなかった project として pj ls の結果と監視も捨てられる（thread の起動・終了のたびに起きる）。
+// 代わりに、coordinator の project が変わったときも、読み終えるまでは前の project の件数が出る
+export const rereadingFrom = (previous, key) => ({ key, found: previous?.found ?? null, error: previous?.error ?? null });
+
 // `pj ls <project> --json` の実行の結果（exec の { code, stdout, stderr }）を読む。
 // 読めれば { listing: { tabs: [[タブの名前, 数], ...]（JSON の鍵の順）, watch, terminals } }、読めなければ { error: 理由 }。
 // 理由は行の「?」の hover に出す（数を 0 と見せない）
@@ -86,8 +92,22 @@ export function signatureOf(watch, all) {
 
 // watch の下で動いている terminal のうち、pj ls の threads にまだ出ていないもの。bin/start は terminal が状態を報告するのを
 // 待ってから thread の記録を書くので、その報告をきっかけに読み直すと記録が間に合わない。その後に terminal の変化が無い
-// （作業が続いて報告もしない）と signatureOf だけでは読み直すきっかけが来ず、数に入らないままになる
+// （作業が続いて報告もしない）と signatureOf だけでは読み直すきっかけが来ず、数に入らないままになる。
+// 親をたどって threads に出ている terminal に行き着くもの（thread が hc run で起こした子とその先の子）は thread ではなく、
+// いつまでも threads に出ないので外す。外さないと、その子が動いている間 1 秒ごとに pj ls を呼び続ける。
+// coordinator の子に限らないのは、coordinator 以外の terminal から pj start・pj message で起こした thread も拾い直すため
 export function unlistedTerminalsOf(listing, all) {
   const known = new Set(listing.terminals);
-  return all.filter((x) => x.state === "live" && under(listing.watch, x) && !known.has(x.address)).map((x) => x.address);
+  const parents = new Map(all.map((x) => [x.address, x.parent ?? null]));
+  const underThread = (address) => {
+    const seen = new Set();
+    for (let p = parents.get(address) ?? null; p !== null && !seen.has(p); p = parents.get(p) ?? null) {
+      if (known.has(p)) return true;
+      seen.add(p);
+    }
+    return false;
+  };
+  return all
+    .filter((x) => x.state === "live" && under(listing.watch, x) && !known.has(x.address) && !underThread(x.address))
+    .map((x) => x.address);
 }

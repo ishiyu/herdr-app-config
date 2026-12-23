@@ -8,7 +8,7 @@ import { clean, telling, kidLabel, quietName } from "./label.js";
 import { anyAffectsBranch } from "./gitwatch.js";
 import { kidLook, kidRows, mostUrgent, foldLook } from "./kids.js";
 import { noteCache, applyHc, pruneCache, cacheState, cacheLook } from "./cache.js";
-import { childCwdsOf, projectFoldersOf, coordinatorProjectOf, listingOf, countsLabel, countsTip, signatureOf, unlistedTerminalsOf } from "./coordinator.js";
+import { childCwdsOf, projectFoldersOf, coordinatorProjectOf, rereadingFrom, listingOf, countsLabel, countsTip, signatureOf, unlistedTerminalsOf } from "./coordinator.js";
 
 // spaces mod (mods/spaces/main.js) の MARK の写し。Spaces と同じ色でアイコンを描くため
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
@@ -132,7 +132,7 @@ export default class Agents extends View {
     this.born = {};
     this.pressed = null;
     this.over = null;
-    // coordinator の address -> { key（子の作業フォルダの組）, found（coordinatorProjectOf の結果。読み終える前は null）, error }
+    // coordinator の address -> { key（子の作業フォルダの組）, found（coordinatorProjectOf の結果。初めて読み終える前は null、読み直す間は前の結果）, error }
     this.coordinators = new Map();
     // project のフォルダ -> { bin, listing, error, watchError, signature, watching, loading, again, retrying }: coordinator の行の畳みに出す thread の数の元
     this.projects = new Map();
@@ -287,23 +287,26 @@ export default class Agents extends View {
     });
   }
 
-  // agent（`address`）が coordinator を務める project を探した結果: { found（coordinatorProjectOf の結果。違う・読み終える前は null）, error }。
+  // agent（`address`）が coordinator を務める project を探した結果: { found（coordinatorProjectOf の結果。違う・初めて読み終える前は null）, error }。
   // 子の作業フォルダの組が無ければ（ほかのマシンの agent・動いている子が無い）null。
-  // project.json の読みは非同期なので結果を覚えておき、子の作業フォルダの組が変わったときだけ読み直す（描くたびには読まない）
+  // project.json の読みは非同期なので結果を覚えておき、子の作業フォルダの組が変わったときだけ読み直す（描くたびには読まない）。
+  // 読み直す間は前の結果を出す（rereadingFrom）
   coordinatorOf(address, all, cx) {
     const cwds = childCwdsOf(address, all);
     if (cwds === null || cwds.length === 0) return null;
     const key = JSON.stringify(cwds);
     let c = this.coordinators.get(address);
     if (c?.key !== key) {
-      c = { key, found: null, error: null };
+      c = rereadingFrom(c, key);
       this.coordinators.set(address, c);
       cx.spawn(async (cx) => {
         try {
           const configs = [];
           for (const folder of projectFoldersOf(cwds)) configs.push({ folder, text: await readTextFile(`${folder.replace(/\/$/, "")}/project.json`) });
           c.found = coordinatorProjectOf(address, configs);
+          c.error = null;
         } catch (e) {
+          c.found = null;
           c.error = String(e?.message ?? e);
         }
         if (this.coordinators.get(address) === c) cx.notify();
