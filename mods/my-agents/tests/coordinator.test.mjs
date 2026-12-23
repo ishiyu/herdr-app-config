@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { childCwdsOf, projectFoldersOf, coordinatorProjectOf, listingOf, countsLabel, countsTip, signatureOf, unlistedTerminalsOf } from "../coordinator.js";
+import { childCwdsOf, projectFoldersOf, coordinatorProjectOf, rereadingFrom, listingOf, countsLabel, countsTip, signatureOf, unlistedTerminalsOf } from "../coordinator.js";
 
 // project のフォルダと、pj ls が監視させるフォルダ。my-agents は置き場所を知らないので、どちらも project-threads の実際の名前にしない
 const P = "/r/projects/pj";
@@ -146,4 +146,47 @@ test("unlistedTerminalsOf: watch の下で動いていて、pj ls の threads �
   ];
   assert.deepEqual(unlistedTerminalsOf(got, all), ["a3"]);
   assert.deepEqual(unlistedTerminalsOf(got, all.filter((x) => x.address !== "a3")), []);
+});
+
+test("unlistedTerminalsOf: threads に出ている terminal の子とその先の子は、watch の下にいても入れない（thread ではない）", () => {
+  const { listing: got } = listingOf(ok(listing()));
+  const all = [
+    { address: "co", parent: null, state: "live", cwd: "/somewhere/else" }, // coordinator
+    { address: "a1", parent: "co", state: "live", cwd: `${W}/x1` }, // 出ている thread
+    { address: "k1", parent: "a1", state: "live", cwd: `${W}/x1` }, // thread が hc run で起こした子
+    { address: "k2", parent: "k1", state: "live", cwd: `${W}/x1/sub` }, // その子の子
+  ];
+  assert.deepEqual(unlistedTerminalsOf(got, all), []);
+});
+
+test("unlistedTerminalsOf: 記録が書かれる前の thread は、coordinator 以外の terminal から起こしても入れる", () => {
+  const { listing: got } = listingOf(ok(listing()));
+  const all = [
+    { address: "co", parent: null, state: "live", cwd: "/somewhere/else" },
+    { address: "a1", parent: "co", state: "live", cwd: `${W}/x1` },
+    { address: "a3", parent: "co", state: "live", cwd: `${W}/x3` }, // coordinator が起こした
+    { address: "sh", parent: null, state: "live", cwd: "/home" }, // user のシェル
+    { address: "a5", parent: "sh", state: "live", cwd: `${W}/x5` }, // シェルから pj start で起こした
+    { address: "k3", parent: "a3", state: "live", cwd: `${W}/x3` }, // 記録の前の thread の子（その thread が出るまでは入る）
+  ];
+  assert.deepEqual(unlistedTerminalsOf(got, all), ["a3", "a5", "k3"]);
+});
+
+test("unlistedTerminalsOf: 親の並びが輪になっていても止まる", () => {
+  const { listing: got } = listingOf(ok(listing()));
+  const all = [
+    { address: "p", parent: "q", state: "live", cwd: `${W}/y` },
+    { address: "q", parent: "p", state: "live", cwd: "/elsewhere" },
+  ];
+  assert.deepEqual(unlistedTerminalsOf(got, all), ["p"]);
+});
+
+test("rereadingFrom: project.json を読み直す間は、前の結果（project と失敗）を残す", () => {
+  const found = { folder: P, bin: "/bin/dir" };
+  assert.deepEqual(rereadingFrom({ key: "[1]", found, error: null }, "[1,2]"), { key: "[1,2]", found, error: null });
+  assert.deepEqual(rereadingFrom({ key: "[1]", found: null, error: "EACCES" }, "[1,2]"), { key: "[1,2]", found: null, error: "EACCES" });
+});
+
+test("rereadingFrom: 初めて読む間は project も失敗も無い", () => {
+  assert.deepEqual(rereadingFrom(undefined, "[1]"), { key: "[1]", found: null, error: null });
 });
