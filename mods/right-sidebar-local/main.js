@@ -7,7 +7,7 @@ import { drawDiagram, peleColors, hashText } from "./diagram.js";
 // zumen-engine では直近 7 日だけで数百件書かれるので、新しいものに絞らないと探せない
 const LOCAL_LIMIT = 20;
 // 更新時刻の書式が BSD（macOS）と GNU（Linux）の stat / find で違う。
-// project-threads が片付けた thread を移す threads/.deleted/ は、zumen-engine で .local の Markdown の 3 分の 2 を占め、
+// local projects が片付けた thread を移す threads/.deleted/ は、zumen-engine で .local の Markdown の 3 分の 2 を占め、
 // 片付けたばかりの thread の文書が新しい 20 件に混ざるので探さない
 const LOCAL_SCRIPT = [
   'dir="$1"; [ -d "$dir" ] || exit 0',

@@ -1,6 +1,6 @@
 // agent の行の下に並べる子の行の決め方。herdr に依存させず、node のテストから読めるようにしてある。
 
-// asking は Needs you の次で、作業中より先に色に出す。project-threads の一覧でも要対応のタブは作業中より上に並ぶ
+// asking は Needs you の次で、作業中より先に色に出す。local projects の一覧でも要対応のタブは作業中より上に並ぶ
 const RANK = { blocked: 5, asking: 4, done: 3, working: 2, idle: 1 };
 
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
@@ -10,13 +10,13 @@ export const kidStatus = (k, listed) => {
   return s === "error" ? "blocked" : s === "done" ? "idle" : s;
 };
 
-// project-threads が terminal に付ける、報告の印の写しのラベル（labels.report。bin/_host.sh の host_show_report）のうち、人の対応を待っているもの。
-// 一覧（project-threads）の要対応のタブに入る「あなた待ち」（needs-you）と「行き詰まり」（blocked）
+// local projects が terminal に付ける、報告の印の写しのラベル（labels.report。bin/_host.sh の host_show_report）のうち、人の対応を待っているもの。
+// 一覧（local projects）の要対応のタブに入る「あなた待ち」（needs-you）と「行き詰まり」（blocked）
 const ASKING = new Set(["needs-you", "blocked"]);
 
 // 子の行の印と畳みの数の色に使う状態。kidStatus に asking（報告のラベルで人の対応を待っている）を足したもの。
-// 作業中と Needs you をラベルより先に見るのは、project-threads の一覧（state.js の groupOf）と同じ順にするため。
-// 質問のファイル（project-threads の thread のフォルダにある）は読まない（user の決定）。そのため、一覧が質問のファイルで要対応に入れる thread
+// 作業中と Needs you をラベルより先に見るのは、local projects の一覧（state.js の groupOf）と同じ順にするため。
+// 質問のファイル（local projects の thread のフォルダにある）は読まない（user の決定）。そのため、一覧が質問のファイルで要対応に入れる thread
 // （done の報告の後に coordinator が質問を書いた、入力でラベルが消えた後も質問が残っている、など）は asking にならない。
 // ラベルは thread への入力のたびに hook が消すので、答えを送れば asking でなくなる。
 // Needs you の判定（kidRows と permission-notify の通知）には入れない

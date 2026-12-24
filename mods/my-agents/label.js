@@ -16,7 +16,7 @@ export function telling(live, program) {
 // pane を持たない子（hc run で起動された terminal。terminals() の 1 件）の行の名前。
 // 人が付けた名前、テンプレート名、program が出した題名、program 名の順に使う。
 // 題名を program 名より先に見るのは、名前もテンプレートも無い claude の子がどれも「Claude Code」になり、見分けがつかないため
-// （project-threads の thread は、claude の --name で `<project>/<id> <題名>` を題名に出している）
+// （local projects の thread は、claude の --name で `<project>/<id> <題名>` を題名に出している）
 // cwd の判定は記号を落とす前の題名で見る。clean は `~/` も落とすので、落とした後では cwd と見分けられない
 // `parent` は親の行に出ている名前。題名の行頭の繰り返しを落とすのに使う（unrepeated）
 export function kidLabel(k, parent = "") {

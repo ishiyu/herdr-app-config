@@ -80,7 +80,7 @@ test("mostUrgent: いちばん急ぐ状態を返し、子が無ければ null", 
   assert.equal(mostUrgent([], none), null);
 });
 
-// project-threads の bin/report が付ける報告のラベル
+// local projects の bin/report が付ける報告のラベル
 const reported = (address, status, report) => kid(address, status, { labels: { report, "report.at": "2026-11-13T00:00:00Z" } });
 
 test("kidLook: 手の空いた子の報告が needs-you か blocked なら asking", () => {
