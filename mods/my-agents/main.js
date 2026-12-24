@@ -94,7 +94,7 @@ function icon(p, size, color) {
   return p.tint ? svg(p.icon).size(size).flex_none().text_color(color) : image(p.icon).w(size).h(size).flex_none();
 }
 
-// 状態の色。theme に asking（kids.js の kidLook）の色は無いので、一覧（project-threads）の要対応のタブと同じ blocked の色にする
+// 状態の色。theme に asking（kids.js の kidLook）の色は無いので、一覧（local projects）の要対応のタブと同じ blocked の色にする
 const tone = (t, s) => t[s === "asking" ? "blocked" : s];
 
 // space の下の行の罫線。x は親のアイコンの中心。最後の行以外は次の行まで縦線を伸ばす
@@ -315,7 +315,7 @@ export default class Agents extends View {
     return c;
   }
 
-  // coordinator の行に出す project の thread の数（pj ls --json）。読み直すきっかけは project-threads の一覧（main.js）と同じにし、数が一覧と同時に変わるようにする:
+  // coordinator の行に出す project の thread の数（pj ls --json）。読み直すきっかけは local projects の一覧（main.js）と同じにし、数が一覧と同時に変わるようにする:
   // pj ls の watch の下の terminal の変化（報告の写しのラベルを含む。signatureOf）、watch のフォルダの監視（中の変化ならどれでも）、
   // pj ls にまだ出ていない terminal が watch の下にあるうちの 1 秒ごとの読み直し（unlistedTerminalsOf）。
   // `found`: coordinatorOf の found。`all`: terminals()。描くたびに呼ぶ。描かなかった project は render が this.projects から外し、監視も止まる

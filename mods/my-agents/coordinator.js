@@ -1,7 +1,7 @@
-// coordinator（project-threads の bin/open が起動した claude）の行に出す、project の thread の状態ごとの数。
+// coordinator（local projects の bin/open が起動した claude）の行に出す、project の thread の状態ごとの数。
 // herdr に依存させず、node のテストから読めるようにしてある。
-// my-agents が project-threads について知るのは、project のフォルダの project.json と pj（pj ls --json）だけにする。
-// thread のファイルの置き場所と名前、タブの判定は pj の側にあり、project-threads の側で変えても my-agents を直さずに済む
+// my-agents が local projects について知るのは、project のフォルダの project.json と pj（pj ls --json）だけにする。
+// thread のファイルの置き場所と名前、タブの判定は pj の側にあり、local projects の側で変えても my-agents を直さずに済む
 
 // pj ls --json の形の版。pj は項目を消す・意味を変えるときだけ上げる
 const VERSION = 1;

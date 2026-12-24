@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { childCwdsOf, projectFoldersOf, coordinatorProjectOf, rereadingFrom, listingOf, countsLabel, countsTip, signatureOf, unlistedTerminalsOf } from "../coordinator.js";
 
-// project のフォルダと、pj ls が監視させるフォルダ。my-agents は置き場所を知らないので、どちらも project-threads の実際の名前にしない
+// project のフォルダと、pj ls が監視させるフォルダ。my-agents は置き場所を知らないので、どちらも local projects の実際の名前にしない
 const P = "/r/projects/pj";
 const W = `${P}/w`;
 
@@ -43,9 +43,9 @@ test("coordinatorProjectOf: coordinator.terminal が自分の project.json の�
     { folder: W, text: null },
     { folder: "/r/projects/other", text: json("t9z", "/other/bin") },
     { folder: "/r/projects", text: "{ 壊れた" },
-    { folder: P, text: json("t5b", "/mods/project-threads/bin") },
+    { folder: P, text: json("t5b", "/r/tool/bin") },
   ];
-  assert.deepEqual(coordinatorProjectOf("t5b", configs), { folder: P, bin: "/mods/project-threads/bin" });
+  assert.deepEqual(coordinatorProjectOf("t5b", configs), { folder: P, bin: "/r/tool/bin" });
 });
 
 test("coordinatorProjectOf: 自分の project.json が無ければ null（ほかの coordinator の project・JSON でないもの・別の道具の project.json）", () => {
