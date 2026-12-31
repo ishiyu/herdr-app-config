@@ -40,10 +40,11 @@ mock.module("herdr", () => ({
     return { code: 0, stdout: JSON.stringify(state.result), stderr: "" };
   },
   props: () => ({}),
-  terminals: () => [{ address: "t1", state: "live", program: { name: "claude" }, name: "thread", cwd: "/w" }, { address: "t2", state: "exited" }],
+  terminals: () => [{ address: "t1", state: "live", program: { key: "claude", name: "Claude Code" }, name: "thread", cwd: "/w" }, { address: "t2", state: "exited" }],
   theme: () => new Proxy({}, { get: () => "#000000" }),
   appHome: () => "/home/app",
   run: (...args: unknown[]) => void state.execs.push(["run", ...(args as string[])]),
+  closeOverlay: (id: string) => void state.execs.push(["closeOverlay", id]),
 }));
 
 const { default: MyChat } = await import("../main.js");
@@ -141,4 +142,27 @@ test("props で terminal を受けたら、一覧を出さずに開く。読め�
   clicks.clear();
   view.render();
   expect(clicks.has("pick")).toBe(false);
+  // pane・タブでは、閉じるボタンとタブで開くボタンを出さない
+  expect(clicks.has("close") || clicks.has("keep")).toBe(false);
+});
+
+test("window に重ねて開かれたら、閉じる・タブで開き直す・TUI へ移る（自分を閉じてから）ボタンを出す", async () => {
+  const { cx, settle } = context();
+  state.result = snapshot;
+  const view = new MyChat();
+  view.init({ terminal: "t1", overlay: "o1" }, cx);
+  await settle();
+  clicks.clear();
+  view.render();
+  state.execs.length = 0;
+  clicks.get("close")!({}, cx);
+  clicks.get("keep")!({}, cx);
+  clicks.get("answer")!({}, cx);
+  expect(state.execs).toEqual([
+    ["closeOverlay", "o1"],
+    ["run", "tab.new", { name: "chat t1", mod: "my-chat", props: { terminal: "t1" } }],
+    ["closeOverlay", "o1"],
+    ["closeOverlay", "o1"],
+    ["run", "terminal.peek", { terminal: "t1" }],
+  ]);
 });
