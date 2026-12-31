@@ -6,6 +6,7 @@ on:
     # テストのある mod とこの workflow が変わったときだけ動かす（settings.json・テーマなどの変更では動かさない）
     paths:
       - 'mods/my-agents/**'
+      - 'mods/my-chat/**'
       - 'mods/permission-notify/**'
       - 'mods/right-sidebar-local/**'
       - '.github/workflows/mod-tests.yml'
@@ -39,3 +40,13 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: テスト
         run: node --test mods/my-agents/tests/*.test.mjs mods/permission-notify/tests/*.test.mjs mods/right-sidebar-local/tests/*.test.mjs
+  my-chat:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: テスト
+        run: bun test mods/my-chat/tests
