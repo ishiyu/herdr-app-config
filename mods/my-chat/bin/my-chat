@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# my-chat の入口。bun を探して本体（src/cli.ts）を起動するだけで、処理は本体が持つ。
+# Herdr の mod や herdr-core から呼ばれると PATH に bun の置き場が入っていないことがあるので、よくある置き場も見る。
+# 使い方は src/cli.ts の先頭。
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+bun=""
+for candidate in "${MY_CHAT_BUN:-}" "$(command -v bun 2>/dev/null || true)" "$HOME/.bun/bin/bun" /opt/homebrew/bin/bun /usr/local/bin/bun; do
+  if [ -n "$candidate" ] && [ -x "$candidate" ]; then bun="$candidate"; break; fi
+done
+if [ -z "$bun" ]; then
+  # mod は stdout の JSON を読むので、失敗も同じ形で返す
+  echo '{"ok":false,"error":"bun が見つかりません（https://bun.sh で入れるか、MY_CHAT_BUN に場所を渡してください）"}'
+  exit 127
+fi
+
+exec "$bun" "$here/../src/cli.ts" "$@"
