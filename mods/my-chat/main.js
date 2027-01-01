@@ -1,10 +1,11 @@
 // claude の terminal の会話を、TUI の代わりにチャットの画面で読み書きする mod。
 // claude は terminal の TUI のまま動かし（local projects の thread・coordinator もそのまま）、この mod は会話の記録を読んで描き、
 // 入力は hc send でその terminal へ送る。記録の読み取り・会話の特定・送信は bin/my-chat（本体は src/ の TypeScript、bun）が持ち、
-// ここは描くだけにする。開く terminal は pane の props の terminal（hc の番号）で受け、無ければ一覧から選ぶ
+// ここは描くだけにする。開く terminal は props の terminal（hc の番号）で受け、無ければ一覧から選ぶ。
+// pane・タブのほか、window に重ねた dialog（openOverlay）としても開ける（local projects の一覧と my-agents の行がそう開く）
 import { View, div, svg } from "gpui-kit";
 import * as base from "gpui-base";
-import { exec, props, terminals, theme, appHome, run } from "herdr";
+import { exec, props, terminals, theme, appHome, run, closeOverlay } from "herdr";
 import { proseChunks, toolLabel, toolInputMarkdown, reasoningLabel, userText, stillPending, foldedLines, fence } from "./view.js";
 
 const { v_flex, h_flex, TextView, TextareaState, Textarea } = base;
@@ -39,6 +40,8 @@ export default class MyChat extends View {
     this.address = initial?.terminal ?? props()?.terminal ?? null;
     // 開く terminal を props で受けたか（受けていなければ、一覧へ戻るボタンを出す）
     this.fixed = this.address !== null;
+    // window に重ねて開かれたときの overlay の id（閉じるのに使う）。pane・タブなら null
+    this.overlay = initial?.overlay ?? props()?.overlay ?? null;
     this.reset();
     this.input = TextareaState.new({ placeholder: "claude へのメッセージ" });
     this.input.set_auto_grow(1, 8);
@@ -186,6 +189,19 @@ export default class MyChat extends View {
   fail(text) {
     this.failed = { text, until: Date.now() + 15000 };
     this.error = text;
+  }
+
+  // TUI を重ねて開く。自分が重ねて開かれているときは、先に自分を閉じる（重ねた上に重ねない）
+  tui() {
+    const address = this.address;
+    if (this.overlay !== null) closeOverlay(this.overlay);
+    run("terminal.peek", { terminal: address });
+  }
+
+  // 重ねて開いた会話を、閉じても残るタブに開き直す
+  keep() {
+    run("tab.new", { name: `chat ${this.address}`, mod: "my-chat", props: { terminal: this.address } });
+    closeOverlay(this.overlay);
   }
 
   toggle(id, cx) {
@@ -395,7 +411,10 @@ export default class MyChat extends View {
       .child(div().flex_shrink(1).min_w(0).truncate().text_size(12.5).font_semibold().text_color(t.foreground).child(term?.name || this.address))
       .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(sub))
       .when(!this.fixed, (el) => el.child(this.button("pick", "一覧", t, (_e, cx) => this.select(null, cx))))
-      .child(this.button("tui", "TUI ↗", t, () => run("terminal.peek", { terminal: this.address })));
+      .child(this.button("tui", "TUI ↗", t, () => this.tui()))
+      .when(this.overlay !== null, (el) => el
+        .child(this.button("keep", "タブで開く", t, () => this.keep()))
+        .child(this.button("close", "close ✕", t, () => closeOverlay(this.overlay))));
   }
 
   // AI Elements の PromptInput: 角の丸い枠に入力欄、下の段に手引きと送信ボタン
@@ -421,7 +440,7 @@ export default class MyChat extends View {
     const blocked = term?.status === "blocked"
       ? h_flex().w_full().mb(8).px(12).h(34).gap(8).items_center().rounded(10).bg(t.blocked + "1f").border_1().border_color(t.blocked + "73")
           .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.foreground).child("claude があなたの答えを待っています（許可の確認など）"))
-          .child(this.button("answer", "TUI で答える ↗", t, () => run("terminal.peek", { terminal: this.address })))
+          .child(this.button("answer", "TUI で答える ↗", t, () => this.tui()))
       : null;
     return h_flex().w_full().flex_none().justify_center().px(16).pb(12).pt(4)
       .child(v_flex().w_full().max_w(COLUMN).children(blocked ? [blocked, box] : [box]));
@@ -430,7 +449,7 @@ export default class MyChat extends View {
   // 開く terminal を選ぶ一覧。動いている terminal を、claude のものを先に並べる
   picker(t) {
     const live = terminals().filter((k) => k.state === "live");
-    const isClaude = (k) => k.program?.name === "claude" || /claude/.test(k.status?.app ?? "");
+    const isClaude = (k) => k.program?.key === "claude" || k.app === "claude-code" || k.report?.app === "claude-code";
     live.sort((a, b) => Number(isClaude(b)) - Number(isClaude(a)));
     const rows = live.map((k) => h_flex().id(`pick-${k.address}`).w_full().h(34).px(12).gap(10).items_center().rounded(8).cursor_pointer()
       .hover((s) => s.bg(t.hover)).on_click((_e, cx) => this.select(k.address, cx))

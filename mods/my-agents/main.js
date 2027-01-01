@@ -3,11 +3,12 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, machines, run, exec, watchFolder, readTextFile, theme, shared, setShared, setAgentOrder, openOverlay, window, layout } from "herdr";
+import { agents, terminals, panes, focused, spaces, machines, run, exec, watchFolder, readTextFile, theme, shared, setShared, setAgentOrder, openOverlay, window, layout, home } from "herdr";
+import { VIEWER_FILE, viewerModOf } from "./viewer.js";
 import { clean, telling, kidLabel, quietName } from "./label.js";
 import { anyAffectsBranch } from "./gitwatch.js";
 import { kidLook, kidRows, mostUrgent, foldLook } from "./kids.js";
-import { noteCache, applyHc, pruneCache, cacheState, cacheLook } from "./cache.js";
+import { noteCache, applyHc, pruneCache, cacheState, cacheLook, isClaude } from "./cache.js";
 import { childCwdsOf, projectFoldersOf, coordinatorProjectOf, rereadingFrom, listingOf, countsLabel, countsTip, signatureOf, unlistedTerminalsOf } from "./coordinator.js";
 
 // spaces mod (mods/spaces/main.js) の MARK の写し。Spaces と同じ色でアイコンを描くため
@@ -502,8 +503,21 @@ export default class Agents extends View {
     return this.changed[a.address]?.at ?? 0;
   }
 
-  peek(addr) {
-    run("terminal.peek", { terminal: addr });
+  // 子の行を押したときに画面を開く。claude の子は、user が VIEWER_FILE に mod の名前を書いていれば、その mod を terminal の番号を
+  // props に付けて重ねて開く（local projects の一覧の行と同じ）。書いていない・claude でない子は、terminal の画面を重ねて開く。
+  // 押すたびに読むので、書き換えはすぐ効く
+  peek(k, cx) {
+    if (!isClaude(k)) return run("terminal.peek", { terminal: k.address });
+    cx.spawn(async () => {
+      let viewer = null;
+      try {
+        viewer = viewerModOf(await readTextFile(`${home()}/${VIEWER_FILE}`));
+      } catch {
+        // 読めないときは、書いていないときと同じにする
+      }
+      if (viewer === null) run("terminal.peek", { terminal: k.address });
+      else openOverlay({ mod: viewer, kind: "dialog", width: 0.92, height: 0.9, props: { terminal: k.address } });
+    });
   }
 
   // Live sub-agents of `addr`, depth first, each with the tree lines in front of it.
@@ -540,7 +554,7 @@ export default class Agents extends View {
       .text_size(12.5)
       .when(on, (el) => el.bg(t.raised))
       .hover((s) => s.bg(t.hover))
-      .on_click(() => this.peek(k.address))
+      .on_click((_e, cx) => this.peek(k, cx))
       .when(Boolean(conn) && !conn?.last, (el) => el.child(div().absolute().left(conn.x).top(0).bottom(0).border_l(1.5).border_color(t.input)))
       .children(s.lines.map(l => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
         .when(Boolean(l), el => el.border_l(1.5).border_color(t.input))
